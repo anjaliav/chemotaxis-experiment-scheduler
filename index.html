@@ -174,19 +174,29 @@
   <div class="panel output" style="max-width:640px;margin:0 auto">
     <div id="livePre">
       <div class="livecfg">
-        <span style="font-size:13px;color:var(--muted)">Run using:</span>
-        <div class="seg" id="liveSeg">
-          <button data-src="best">Best</button>
-          <button data-src="comf" class="on">Comfortable</button>
-          <button data-src="custom">Custom</button>
-        </div>
-        <span id="liveCustomBox" class="hidden"><input type="number" id="liveCustom" value="24" min="1" style="width:56px"> min</span>
+        <label style="margin:0;flex-direction:column;align-items:flex-start;gap:5px">
+          <span style="font-size:13px;color:var(--muted)">Start time</span>
+          <span style="display:flex;gap:6px;align-items:center">
+            <input type="datetime-local" id="liveStart">
+            <button class="btn" style="padding:8px 12px" onclick="setLiveNow()">Now</button>
+          </span>
+        </label>
+      </div>
+      <div class="livecfg">
+        <label style="margin:0;flex-direction:column;align-items:flex-start;gap:5px">
+          <span style="font-size:13px;color:var(--muted)">Pace — minutes between plates</span>
+          <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="number" id="livePace" value="34" min="1" step="1" style="width:82px">
+            <button class="btn" style="padding:8px 12px" id="fillBest" onclick="fillPace('best')">Best</button>
+            <button class="btn" style="padding:8px 12px" id="fillComf" onclick="fillPace('comf')">Comfortable</button>
+          </span>
+        </label>
       </div>
       <div class="livecfg">
         <label style="margin:0"><span>Pre-alert (sec before)</span><input type="number" id="lead" value="30" min="0" style="margin-left:8px"></label>
         <div class="chk"><input type="checkbox" id="muteChk"><span>🔇 Mute mode (vibrate only)</span></div>
       </div>
-      <div class="note" style="margin-bottom:14px">Timings rebase to the moment you press start, using the stagger above. Keep this tab open — on a phone the screen is kept awake while running. First tap also unlocks sound.</div>
+      <div class="note" id="liveNote" style="margin-bottom:14px">Pick a start time (or tap <b>Now</b>) and set the pace. A future start counts down to the first step; a past time is treated as already under way. Keep this tab open — on a phone the screen stays awake while running, and your first tap unlocks sound.</div>
       <button class="btn primary big" id="startBtn" onclick="startExperiment()">▶️  Start experiment</button>
     </div>
 
@@ -295,6 +305,8 @@ function recompute(){
   document.getElementById('comfStag').textContent=state.comf;
   document.getElementById('bestSpan').textContent=`${(sb/60).toFixed(1)} h · done ${fmt(addMin(p.start,sb))}`;
   document.getElementById('comfSpan').textContent=`${(sc/60).toFixed(1)} h · done ${fmt(addMin(p.start,sc))}`;
+  const fb=document.getElementById('fillBest'),fc=document.getElementById('fillComf');
+  if(fb)fb.textContent='Best ('+state.best+')'; if(fc)fc.textContent='Comfortable ('+state.comf+')';
   render();
 }
 
@@ -333,7 +345,9 @@ function showTab(t){
 }
 
 /* ---------- live run ---------- */
-function liveStag(){return live.src==='best'?state.best:live.src==='comf'?state.comf:(parseInt(document.getElementById('liveCustom').value)||1);}
+function livePaceVal(){return Math.max(1,parseFloat(document.getElementById('livePace').value)||1);}
+function setLiveNow(){const d=new Date();document.getElementById('liveStart').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
+function fillPace(which){document.getElementById('livePace').value=which==='best'?state.best:state.comf;}
 function initAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!live.audio)live.audio=new AC();if(live.audio.state==='suspended')live.audio.resume();}catch(e){}}
 function beep(n){
   if(navigator.vibrate) navigator.vibrate(n>1?[220,90,220]:[160]);
@@ -349,8 +363,10 @@ function releaseWake(){try{live.wake&&live.wake.release();}catch(e){}live.wake=n
 document.addEventListener('visibilitychange',()=>{if(live.running&&document.visibilityState==='visible')requestWake();});
 
 function startExperiment(){
-  const p=params(),d=liveStag();
-  live.startDate=new Date();
+  const p=params(),d=livePaceVal();
+  const stv=document.getElementById('liveStart').value;
+  live.startDate=stv?new Date(stv):new Date();
+  if(isNaN(live.startDate)){live.startDate=new Date();}
   live.events=timelineEvents(p,d,live.startDate);
   live.lead=parseFloat(document.getElementById('lead').value)||0;
   live.mute=document.getElementById('muteChk').checked;
@@ -413,13 +429,12 @@ document.getElementById('stagSeg').addEventListener('click',e=>{if(e.target.tagN
   document.getElementById('customBox').classList.toggle('hidden',state.src!=='custom');render();});
 document.getElementById('viewSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
   [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');state.view=e.target.dataset.view;render();});
-document.getElementById('liveSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
-  [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');live.src=e.target.dataset.src;
-  document.getElementById('liveCustomBox').classList.toggle('hidden',live.src!=='custom');});
 document.getElementById('customStag').addEventListener('input',render);
 (function(){const d=new Date();d.setHours(18,0,0,0);
   document.getElementById('startTime').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T18:00';
-  recompute();})();
+  recompute();
+  setLiveNow();
+  document.getElementById('livePace').value=state.comf;})();
 </script>
 </body>
 </html>
