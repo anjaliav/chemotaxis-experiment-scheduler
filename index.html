@@ -87,6 +87,15 @@
   .liverow .t{font-variant-numeric:tabular-nums}
   .liverow .p{text-align:center;background:var(--chip);border-radius:6px;padding:2px 0;font-weight:700;font-size:12px}
   .livecfg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  /* GRADIENT */
+  .gradwrap{display:flex;gap:20px;flex-wrap:wrap}
+  .gradfigs{display:flex;gap:18px;flex-wrap:wrap}
+  .figbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .figbox h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+  canvas{display:block;max-width:100%}
+  .readout{font-size:13px;margin-top:12px}
+  .readout table{margin-top:6px}
+  .swatch{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
   @media (max-width:720px){
     .wrap{padding:12px;gap:12px}
     .controls{width:100%;flex:1 1 100%}
@@ -109,6 +118,7 @@
 <div class="tabs">
   <button id="tabPlanBtn" class="on" onclick="showTab('plan')">📋 Planner</button>
   <button id="tabLiveBtn" onclick="showTab('live')">▶️ Live Run</button>
+  <button id="tabGradBtn" onclick="showTab('grad')">🧪 Salt Gradient</button>
 </div>
 
 <!-- ================= PLANNER ================= -->
@@ -133,9 +143,25 @@
       <label><span>Start run (setup)</span><input type="number" id="runSetup" value="3" min="0" step="0.5"></label>
     </div>
     <div class="grp">
+      <h2>Drop 1 &amp; Drop 2 (salt gradient)</h2>
+      <div class="seg" id="dropModeSeg" style="width:100%;margin-bottom:8px">
+        <button data-mode="bulk" class="on" style="flex:1">Bulk (all at once)</button>
+        <button data-mode="timed" style="flex:1">Timed per plate</button>
+      </div>
+      <div id="dropModeNote" class="note" style="margin:0 0 8px"></div>
+      <label><span>Drop 1 lead (h before Drop 3)</span><input type="number" id="drop1Lead" value="23" min="0" step="0.25"></label>
+      <label><span>Drop 2 lead (h before Drop 3)</span><input type="number" id="drop2Lead" value="3" min="0" step="0.25"></label>
+      <label><span>Drop 1 hands-on (min)</span><input type="number" id="drop1Dur" value="1" min="0" step="0.5"></label>
+      <label><span>Drop 2 hands-on (min)</span><input type="number" id="drop2Dur" value="1" min="0" step="0.5"></label>
+      <div style="border-top:1px dashed var(--line);margin:10px 0 6px;padding-top:6px;font-size:12px;color:var(--muted)">Drop volumes (µL) — feed the salt-gradient model</div>
+      <label><span>Drop 1 volume</span><input type="number" id="d1Vol" value="4" min="0" step="0.1"></label>
+      <label><span>Drop 2 volume</span><input type="number" id="d2Vol" value="4" min="0" step="0.1"></label>
+      <label><span>Drop 3 volume</span><input type="number" id="d3Vol" value="2" min="0" step="0.1"></label>
+    </div>
+    <div class="grp">
       <h2>Preferences</h2>
       <label><span>Comfortable buffer (min)</span><input type="number" id="buffer" value="5" min="0"></label>
-      <div class="chk"><input type="checkbox" id="flexDrop" checked><span>Drop 3 is flexible (nudge ±few min)</span></div>
+      <div class="chk"><input type="checkbox" id="flexDrop" checked><span>Drops are flexible (nudge ±few min)</span></div>
     </div>
     <button class="btn primary big" onclick="recompute()">Recompute</button>
   </div>
@@ -214,13 +240,44 @@
 </div>
 </div>
 
+<!-- ================= SALT GRADIENT ================= -->
+<div id="tab-grad" class="hidden">
+<div class="wrap">
+  <div class="panel controls">
+    <div class="grp">
+      <h2>Gradient view</h2>
+      <div class="seg" id="gradModeSeg" style="width:100%;margin-bottom:10px">
+        <button data-gmode="single" class="on" style="flex:1">Single plate</button>
+        <button data-gmode="compare" style="flex:1">Compare all</button>
+      </div>
+      <label id="gradPlateRow"><span>Plate</span>
+        <select id="gradPlate" style="padding:8px;border:1px solid var(--line);border-radius:6px;font-size:14px"></select></label>
+      <label><span>Evaluate at run start + (min)</span><input type="number" id="gOffset" value="0" min="0" step="5"></label>
+      <div class="note" id="gradStagNote" style="margin:6px 0 0"></div>
+    </div>
+    <div class="grp">
+      <h2>Model parameters</h2>
+      <label><span>Salt stock conc (mM)</span><input type="number" id="gStock" value="5000" min="0" step="50"></label>
+      <label><span>Baseline conc (mM)</span><input type="number" id="gBase" value="1" min="0" step="0.5"></label>
+      <label><span>Plate diameter (mm)</span><input type="number" id="gSize" value="50" min="10" step="1"></label>
+      <label><span>Agar volume (mL)</span><input type="number" id="gVol" value="8" min="1" step="0.1"></label>
+      <label><span>Colour scale max (mM)</span><input type="number" id="gRange" value="50" min="1" step="5"></label>
+      <div class="note" style="margin-top:6px">2-D point-bolus diffusion (NaCl D = 1.516×10⁻⁵ cm²/s). Drop at the left position (¼ across); worm ring dashed red.</div>
+    </div>
+  </div>
+  <div class="panel output">
+    <div id="gradBody"></div>
+  </div>
+</div>
+</div>
+
 <div class="foot">
   <b>How it works.</b> Each plate needs three hands-on blocks — Drop 3, conditioning start (wash NGM-50 ×2 + add worms), and conditioning end + run (wash NGM-0, transfer, start run) — separated by a passive incubation you can use to service other plates. The tool scans every stagger from 1 minute up and reports the smallest one with no overlap (<i>Best</i>) and the smallest with at least your buffer between every block (<i>Comfortable</i>).
 </div>
 
 <script>
 const IDS=['dDrop3','condDelay','wash50','addWorms','incub','washNGM0','transfer','runSetup'];
-let state={src:'best',view:'grid',best:18,comf:34};
+let state={src:'best',view:'grid',best:18,comf:34,dropMode:'bulk',gradMode:'single'};
 let live={running:false,src:'comf',events:[],alerts:[],fired:new Set(),mute:false,lead:30,
           audio:null,wake:null,timer:null,startDate:null};
 
@@ -231,6 +288,14 @@ function params(){
   p.buffer=parseFloat(document.getElementById('buffer').value)||0;
   p.flex=document.getElementById('flexDrop').checked;
   p.start=new Date(document.getElementById('startTime').value);
+  p.dropMode=state.dropMode;
+  p.drop1Lead=(parseFloat(document.getElementById('drop1Lead').value)||0)*60; // min before Drop 3
+  p.drop2Lead=(parseFloat(document.getElementById('drop2Lead').value)||0)*60;
+  p.drop1Dur=parseFloat(document.getElementById('drop1Dur').value)||0;
+  p.drop2Dur=parseFloat(document.getElementById('drop2Dur').value)||0;
+  p.d1Vol=parseFloat(document.getElementById('d1Vol').value)||0;
+  p.d2Vol=parseFloat(document.getElementById('d2Vol').value)||0;
+  p.d3Vol=parseFloat(document.getElementById('d3Vol').value)||0;
   return p;
 }
 function blocks(p){
@@ -242,12 +307,29 @@ function blocks(p){
     {name:'Conditioning end + Run (wash NGM-0, transfer, start run)',start:afterIncub,end:cEnd,kind:'run'},
   ],span:cEnd,condStart,runStart,cEnd};
 }
+// blocks used for the collision scan: adds staggered Drop 1 & 2 in Timed mode
+function scanBlocks(p){
+  const b=[...blocks(p).list];
+  if(p.dropMode==='timed'){
+    b.push({name:'Drop 1',start:-p.drop1Lead,end:-p.drop1Lead+p.drop1Dur,kind:'drop'});
+    b.push({name:'Drop 2',start:-p.drop2Lead,end:-p.drop2Lead+p.drop2Dur,kind:'drop'});
+  }
+  return b;
+}
 function minGapFor(p,d){
-  const b=blocks(p).list,ev=[];
+  const b=scanBlocks(p),ev=[];
   for(let k=0;k<p.n;k++) for(const x of b) ev.push({s:d*k+x.start,e:d*k+x.end,kind:x.kind});
   const rel=ev.filter(e=>!(p.flex&&e.kind==='drop')).sort((a,b)=>a.s-b.s);
   let g=Infinity; for(let i=0;i<rel.length-1;i++) g=Math.min(g,rel[i+1].s-rel[i].e);
   return g===Infinity?999:g;
+}
+// count Drop 1/2 timings that fall inside a conditioning/run block (Timed mode only)
+function dropClashes(p,d){
+  if(p.dropMode!=='timed')return 0;
+  const b=scanBlocks(p),hard=[],drops=[];
+  for(let k=0;k<p.n;k++)for(const x of b){const e={s:d*k+x.start,e:d*k+x.end,kind:x.kind};
+    if(x.kind==='cond'||x.kind==='run')hard.push(e); else if(x.name&&x.name.startsWith('Drop '))drops.push(e);}
+  let c=0; drops.forEach(dp=>hard.forEach(h=>{if(dp.s<h.e&&h.s<dp.e)c++;})); return c;
 }
 function findStag(p,buffer){
   const span=Math.ceil(blocks(p).span);
@@ -257,16 +339,27 @@ function pad(n){return String(n).padStart(2,'0');}
 function fmt(dt){let h=dt.getHours(),m=dt.getMinutes(),ap=h>=12?'PM':'AM',hh=h%12;if(hh===0)hh=12;
   return (dt.getMonth()+1)+'/'+dt.getDate()+' '+hh+':'+pad(m)+' '+ap;}
 function addMin(dt,m){return new Date(dt.getTime()+m*60000);}
+function plabel(pl){return pl==='all'?'ALL':'P'+pl;}
 function timelineEvents(p,d,startOverride){
   const b=blocks(p),ev=[],start=startOverride||p.start;
   for(let k=0;k<p.n;k++){const base=addMin(start,d*k);
-    b.list.forEach(x=>ev.push({t:addMin(base,x.start),plate:k+1,name:x.name,kind:x.kind}));}
+    b.list.forEach(x=>ev.push({t:addMin(base,x.start),plate:k+1,name:x.name,kind:x.kind}));
+    if(p.dropMode==='timed'){
+      ev.push({t:addMin(base,-p.drop1Lead),plate:k+1,name:'Drop 1 (4 µL, salt)',kind:'drop'});
+      ev.push({t:addMin(base,-p.drop2Lead),plate:k+1,name:'Drop 2 (4 µL, salt)',kind:'drop'});
+    }}
+  if(p.dropMode==='bulk'){
+    ev.push({t:addMin(start,-p.drop1Lead),plate:'all',name:'Drop 1 — all plates (4 µL, salt)',kind:'drop'});
+    ev.push({t:addMin(start,-p.drop2Lead),plate:'all',name:'Drop 2 — all plates (4 µL, salt)',kind:'drop'});
+  }
   ev.sort((a,b)=>a.t-b.t); return ev;
 }
 function gridRows(p,d){
   const b=blocks(p),rows=[];
   for(let k=0;k<p.n;k++){const base=addMin(p.start,d*k);
-    rows.push({plate:k+1,drop3:addMin(base,0),condStart:addMin(base,b.condStart),
+    const d1=p.dropMode==='timed'?addMin(base,-p.drop1Lead):addMin(p.start,-p.drop1Lead);
+    const d2=p.dropMode==='timed'?addMin(base,-p.drop2Lead):addMin(p.start,-p.drop2Lead);
+    rows.push({plate:k+1,drop1:d1,drop2:d2,drop3:addMin(base,0),condStart:addMin(base,b.condStart),
       runStart:addMin(base,b.runStart),done:addMin(base,b.cEnd)});}
   return rows;
 }
@@ -276,27 +369,33 @@ function currentStag(){return state.src==='best'?state.best:state.src==='comf'?s
 function renderStatus(p,d){
   const g=minGapFor(p,d),el=document.getElementById('statusBar');
   const span=(d*(p.n-1)+blocks(p).span),done=addMin(p.start,span);
-  if(g<0){el.className='status warn';el.innerHTML=`⚠ At ${d}-min stagger, hands-on blocks overlap by up to ${-g} min. Pick Best/Comfortable or raise the stagger.`;}
-  else{el.className='status ok';el.innerHTML=`✓ ${d}-min stagger: no overlaps. Smallest gap = ${g} min. All ${p.n} plates finish by <b>${fmt(done)}</b> (${(span/60).toFixed(1)} h).`;}
+  const firstDrop=p.dropMode!=='bulk'?addMin(p.start,-Math.max(p.drop1Lead,p.drop2Lead)):addMin(p.start,-Math.max(p.drop1Lead,p.drop2Lead));
+  const startTxt=` First drop at <b>${fmt(firstDrop)}</b>.`;
+  let extra='';
+  if(p.dropMode==='timed'){const c=dropClashes(p,d);
+    extra=c>0?` <br>⚠ ${c} Drop 1/2 timing(s) fall during a conditioning/run step — nudge those drops or widen the pace.`
+             :` <br>Drop 1 & 2 are staggered per plate (identical gradient time for every plate).`;}
+  if(g<0){el.className='status warn';el.innerHTML=`⚠ At ${d}-min stagger, hands-on blocks overlap by up to ${-g} min. Pick Best/Comfortable or raise the stagger.${extra}`;}
+  else{el.className='status ok';el.innerHTML=`✓ ${d}-min stagger: no overlaps. Smallest gap = ${g} min. All ${p.n} plates finish by <b>${fmt(done)}</b> (${(span/60).toFixed(1)} h).${startTxt}${extra}`;}
 }
 function render(){
   const p=params(),d=currentStag(); renderStatus(p,d);
   const host=document.getElementById('schedule');
   if(state.view==='grid'){
     const rows=gridRows(p,d);
-    let h='<table><tr><th>Plate</th><th>Drop 3</th><th>Cond. start</th><th>Run start</th><th>Run done</th></tr>';
-    rows.forEach(r=>h+=`<tr><td class="plate">${r.plate}</td><td class="drop">${fmt(r.drop3)}</td><td class="cond">${fmt(r.condStart)}</td><td class="run">${fmt(r.runStart)}</td><td class="run">${fmt(r.done)}</td></tr>`);
+    let h='<table><tr><th>Plate</th><th>Drop 1</th><th>Drop 2</th><th>Drop 3</th><th>Cond. start</th><th>Run start</th><th>Run done</th></tr>';
+    rows.forEach(r=>h+=`<tr><td class="plate">${r.plate}</td><td class="drop">${fmt(r.drop1)}</td><td class="drop">${fmt(r.drop2)}</td><td class="drop">${fmt(r.drop3)}</td><td class="cond">${fmt(r.condStart)}</td><td class="run">${fmt(r.runStart)}</td><td class="run">${fmt(r.done)}</td></tr>`);
     host.innerHTML=h+'</table>';
   }else{
     const ev=timelineEvents(p,d); let h='';
-    ev.forEach(e=>{const tg=e.kind;h+=`<div class="tl-row"><div class="tl-time">${fmt(e.t)}</div><div class="tl-plate">P${e.plate}</div><div>${e.name}<span class="tag ${tg}">${e.kind}</span></div></div>`;});
+    ev.forEach(e=>{const tg=e.kind;h+=`<div class="tl-row"><div class="tl-time">${fmt(e.t)}</div><div class="tl-plate">${plabel(e.plate)}</div><div>${e.name}<span class="tag ${tg}">${e.kind}</span></div></div>`;});
     host.innerHTML=h;
   }
   document.getElementById('legend').innerHTML=
     'Colours: <span style="background:var(--drop);padding:1px 6px;border-radius:4px">Drop 3</span> '+
     '<span style="background:var(--cond);padding:1px 6px;border-radius:4px">Conditioning</span> '+
     '<span style="background:var(--run);padding:1px 6px;border-radius:4px">Run</span>. '+
-    (p.flex?'Drop 3 flexible (excluded from collision check).':'Drop 3 counted strictly.');
+    (p.flex?'Drops flexible (excluded from collision check).':'Drops counted strictly.');
 }
 function recompute(){
   const p=params(); state.best=findStag(p,0); state.comf=findStag(p,p.buffer);
@@ -311,15 +410,18 @@ function recompute(){
 }
 
 /* ---------- excel / txt ---------- */
-function sheetGrid(p,d){const rows=gridRows(p,d),aoa=[['Plate','Drop 3','Cond. start','Run start','Run done']];
-  rows.forEach(r=>aoa.push([r.plate,fmt(r.drop3),fmt(r.condStart),fmt(r.runStart),fmt(r.done)]));return XLSX.utils.aoa_to_sheet(aoa);}
+function sheetGrid(p,d){const rows=gridRows(p,d),aoa=[['Plate','Drop 1','Drop 2','Drop 3','Cond. start','Run start','Run done']];
+  rows.forEach(r=>aoa.push([r.plate,fmt(r.drop1),fmt(r.drop2),fmt(r.drop3),fmt(r.condStart),fmt(r.runStart),fmt(r.done)]));return XLSX.utils.aoa_to_sheet(aoa);}
 function sheetTL(p,d){const ev=timelineEvents(p,d),aoa=[['Time','Plate','Step']];
-  ev.forEach(e=>aoa.push([fmt(e.t),'P'+e.plate,e.name]));return XLSX.utils.aoa_to_sheet(aoa);}
+  ev.forEach(e=>aoa.push([fmt(e.t),plabel(e.plate),e.name]));return XLSX.utils.aoa_to_sheet(aoa);}
 function downloadExcel(){
   const p=params(),wb=XLSX.utils.book_new();
-  const pa=[['Parameter','Value'],['Drop 3',p.dDrop3],['Drop3→conditioning delay',p.condDelay],['Wash NGM-50 x2',p.wash50],
+  const pa=[['Parameter','Value'],['Drop 1 & 2 mode',p.dropMode],
+    ['Drop 1 lead (h before Drop 3)',p.drop1Lead/60],['Drop 2 lead (h before Drop 3)',p.drop2Lead/60],
+    ['Drop 1 hands-on (min)',p.drop1Dur],['Drop 2 hands-on (min)',p.drop2Dur],
+    ['Drop 3',p.dDrop3],['Drop3→conditioning delay',p.condDelay],['Wash NGM-50 x2',p.wash50],
     ['Add worms',p.addWorms],['Incubation',p.incub],['Wash NGM-0',p.washNGM0],['Transfer',p.transfer],['Start run',p.runSetup],
-    ['# plates',p.n],['Comfortable buffer',p.buffer],['Drop3 flexible',p.flex?'yes':'no'],['Start',fmt(p.start)],
+    ['# plates',p.n],['Comfortable buffer',p.buffer],['Drops flexible',p.flex?'yes':'no'],['Plate 1 Drop 3',fmt(p.start)],
     ['Best stagger',state.best],['Comfortable stagger',state.comf]];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pa),'Parameters');
   XLSX.utils.book_append_sheet(wb,sheetGrid(p,state.best),'Best grid');
@@ -331,7 +433,7 @@ function downloadExcel(){
 function downloadList(){
   const p=params(),d=currentStag(),ev=timelineEvents(p,d);
   let txt=`Chemotaxis schedule — ${d}-min stagger, ${p.n} plates\nStart: ${fmt(p.start)}\n\n`;
-  ev.forEach(e=>txt+=fmt(e.t).padEnd(16)+'  P'+String(e.plate).padStart(2)+'  '+e.name+'\n');
+  ev.forEach(e=>txt+=fmt(e.t).padEnd(16)+'  '+plabel(e.plate).padEnd(4)+'  '+e.name+'\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
   a.download=`chemotaxis_timeline_${d}min.txt`;a.click();
 }
@@ -340,8 +442,11 @@ function downloadList(){
 function showTab(t){
   document.getElementById('tab-plan').classList.toggle('hidden',t!=='plan');
   document.getElementById('tab-live').classList.toggle('hidden',t!=='live');
+  document.getElementById('tab-grad').classList.toggle('hidden',t!=='grad');
   document.getElementById('tabPlanBtn').classList.toggle('on',t==='plan');
   document.getElementById('tabLiveBtn').classList.toggle('on',t==='live');
+  document.getElementById('tabGradBtn').classList.toggle('on',t==='grad');
+  if(t==='grad')renderGrad();
 }
 
 /* ---------- live run ---------- */
@@ -403,35 +508,138 @@ function renderLive(){
   if(nextIdx===-1)nextIdx=ev.length;
   const curIdx=nextIdx-1;
   const nowEl=document.getElementById('liveNow');
+  const pfull=pl=>pl==='all'?'All plates':'Plate '+pl;
   if(curIdx>=0){const c=ev[curIdx];const ago=Math.round((now-c.t.getTime())/1000);
     nowEl.className='act';
-    nowEl.innerHTML=`<div class="k">Do now</div><div class="plate">Plate ${c.plate}</div><div class="step">${c.name}</div><div class="meta">started ${cd(ago)} ago · ${fmt(c.t)}</div>`;
+    nowEl.innerHTML=`<div class="k">Do now</div><div class="plate">${pfull(c.plate)}</div><div class="step">${c.name}</div><div class="meta">started ${cd(ago)} ago · ${fmt(c.t)}</div>`;
   }else{const first=ev[0];
     nowEl.className='';
-    nowEl.innerHTML=`<div class="k">Get ready</div><div class="step">First step in ${cd((first.t.getTime()-now)/1000)}</div><div class="meta">Plate ${first.plate} — ${first.name}</div>`;
+    nowEl.innerHTML=`<div class="k">Get ready</div><div class="step">First step in ${cd((first.t.getTime()-now)/1000)}</div><div class="meta">${pfull(first.plate)} — ${first.name}</div>`;
   }
   const nextEl=document.getElementById('liveNext');
   if(nextIdx<ev.length){const nx=ev[nextIdx];
-    nextEl.innerHTML=`<div class="k" style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Next step in</div><div class="cd">${cd((nx.t.getTime()-now)/1000)}</div><div class="step"><span class="plate">Plate ${nx.plate}</span> — ${nx.name}</div>`;
+    nextEl.innerHTML=`<div class="k" style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Next step in</div><div class="cd">${cd((nx.t.getTime()-now)/1000)}</div><div class="step"><span class="plate">${pfull(nx.plate)}</span> — ${nx.name}</div>`;
   }else{nextEl.innerHTML=`<div class="cd" style="color:var(--accent2)">✓ Done</div><div class="step">All steps complete.</div>`;}
   const done=ev.filter(e=>e.t.getTime()<=now).length;
   document.getElementById('progBar').style.width=(100*done/ev.length)+'%';
   let h='';
   ev.forEach((e,i)=>{const isDone=e.t.getTime()<=now&&i!==curIdx,isCur=i===curIdx;
-    h+=`<div class="liverow ${isDone?'done':''} ${isCur?'cur':''}" ${isCur?'id="curRow"':''}><div class="tick">${e.t.getTime()<=now?'✓':'○'}</div><div class="t">${fmt(e.t)}</div><div class="p">P${e.plate}</div><div>${e.name}<span class="tag ${e.kind}">${e.kind}</span></div></div>`;});
+    h+=`<div class="liverow ${isDone?'done':''} ${isCur?'cur':''}" ${isCur?'id="curRow"':''}><div class="tick">${e.t.getTime()<=now?'✓':'○'}</div><div class="t">${fmt(e.t)}</div><div class="p">${plabel(e.plate)}</div><div>${e.name}<span class="tag ${e.kind}">${e.kind}</span></div></div>`;});
   document.getElementById('liveList').innerHTML=h;
   const cr=document.getElementById('curRow'); if(cr&&live._lastCur!==curIdx){cr.scrollIntoView({block:'center',behavior:'smooth'});live._lastCur=curIdx;}
 }
 
+/* ---------- salt gradient (ported from marimo notebook) ---------- */
+const PHYS={Dc:1.516e-5,spacing:1};
+const gel=id=>document.getElementById(id);
+function gHeight(vol,size){return vol/(Math.PI*(size/2)**2)*100;}          // cm
+function distCm(i,j,size){const dr=size/2,dc=size/4;                        // drop at (½, ¼)
+  return Math.sqrt((i-dr)**2+(j-dc)**2)/(10/PHYS.spacing);}                 // cm
+function concDrop(dcm,vol,t,stock,h){if(t<=0||vol<=0)return 0;
+  const Nm=(stock/1000)*(vol/1e6);                                          // moles
+  return 1e6*Nm/Math.sqrt(4*Math.PI*h*PHYS.Dc*t)*Math.exp(-(dcm*dcm)/(4*PHYS.Dc*t));}
+function computeField(drops,gp){const size=gp.size,h=gHeight(gp.vol,size),F=[];
+  for(let i=0;i<size;i++){F[i]=[];for(let j=0;j<size;j++){let c=gp.base;
+    for(const dp of drops)c+=concDrop(distCm(i,j,size),dp.vol,dp.t,gp.stock,h);F[i][j]=c;}}return F;}
+function profileFor(drops,gp){const size=gp.size,h=gHeight(gp.vol,size),row=Math.floor(size/2),out=[];
+  for(let j=0;j<size;j++){let c=gp.base;
+    for(const dp of drops)c+=concDrop(distCm(row,j,size),dp.vol,dp.t,gp.stock,h);out.push(c);}return out;}
+function gradParams(){return {stock:parseFloat(gel('gStock').value)||0,base:parseFloat(gel('gBase').value)||0,
+  size:Math.round(parseFloat(gel('gSize').value)||50),vol:parseFloat(gel('gVol').value)||8,
+  range:parseFloat(gel('gRange').value)||50,offset:parseFloat(gel('gOffset').value)||0};}
+function plateTimes(p,d,k){const base=addMin(p.start,d*k);
+  return {drop1:p.dropMode==='timed'?addMin(base,-p.drop1Lead):addMin(p.start,-p.drop1Lead),
+          drop2:p.dropMode==='timed'?addMin(base,-p.drop2Lead):addMin(p.start,-p.drop2Lead),
+          drop3:base, runStart:addMin(base,blocks(p).runStart)};}
+function dropsFor(p,T,evalT){return [
+  {vol:p.d1Vol,t:(evalT-T.drop1)/1000},{vol:p.d2Vol,t:(evalT-T.drop2)/1000},{vol:p.d3Vol,t:(evalT-T.drop3)/1000}];}
+function populatePlateSelect(n){const sel=gel('gradPlate');if(sel.options.length!==n){const cur=sel.value;
+  sel.innerHTML='';for(let k=1;k<=n;k++){const o=document.createElement('option');o.value=k;o.textContent='Plate '+k;sel.appendChild(o);}
+  if(cur&&+cur<=n)sel.value=cur;}}
+function drawHeat(canvas,F,gp){const size=gp.size,S=Math.max(4,Math.floor(300/size));
+  canvas.width=size*S;canvas.height=size*S;const ctx=canvas.getContext('2d');
+  for(let i=0;i<size;i++)for(let j=0;j<size;j++){const v=Math.max(0,Math.min(1,F[i][j]/gp.range));
+    const g=Math.round(255*(1-v));ctx.fillStyle=`rgb(${g},${g},${g})`;ctx.fillRect(j*S,i*S,S,S);}
+  const c=size/2*S;
+  ctx.strokeStyle='#000';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(c,c,size/2*S,0,2*Math.PI);ctx.stroke();
+  ctx.setLineDash([4,3]);
+  ctx.strokeStyle='#c0392b';ctx.beginPath();ctx.arc(c,c,size/4*S,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle='#888';ctx.beginPath();ctx.moveTo(0,c);ctx.lineTo(size*S,c);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#2f5496';ctx.beginPath();ctx.arc(size/4*S,c,4,0,2*Math.PI);ctx.fill();}
+function drawProfile(canvas,series,gp){const W=Math.min(420,gp.size*8+60),H=300,padL=44,padB=34;
+  canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,W,H);
+  const size=gp.size,ymax=gp.range||1;
+  const X=j=>padL+(j/(size-1))*(W-padL-10), Y=v=>H-padB-(Math.max(0,Math.min(ymax,v))/ymax)*(H-padB-16);
+  ctx.strokeStyle='#ccc';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,12);ctx.lineTo(padL,H-padB);ctx.lineTo(W-8,H-padB);ctx.stroke();
+  [[size/4,'#c0392b'],[size/2,'#000'],[size*3/4,'#c0392b']].forEach(([j,col])=>{ctx.strokeStyle=col;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(X(j),12);ctx.lineTo(X(j),H-padB);ctx.stroke();ctx.setLineDash([]);});
+  series.forEach(s=>{ctx.strokeStyle=s.color;ctx.lineWidth=1.7;ctx.beginPath();
+    s.data.forEach((v,j)=>{const px=X(j),py=Y(v);j?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();});
+  ctx.fillStyle='#666';ctx.font='11px sans-serif';ctx.textAlign='right';
+  for(let t=0;t<=ymax;t+=ymax/5)ctx.fillText(t.toFixed(0),padL-4,Y(t)+3);
+  ctx.textAlign='left';ctx.fillText('Conc (mM)',6,10);ctx.fillText('distance across plate (mm)',padL,H-6);}
+function renderGrad(){
+  const p=params(),d=currentStag(),gp=gradParams();
+  populatePlateSelect(p.n);
+  gel('gradStagNote').innerHTML=`Using the <b>${state.src}</b> stagger (${d} min) · <b>${p.dropMode}</b> drop mode. Change these on the Planner tab.`;
+  gel('gradPlateRow').style.display=state.gradMode==='single'?'flex':'none';
+  const body=gel('gradBody');
+  if(state.gradMode==='compare'){
+    const series=[],ringVals=[];
+    for(let k=0;k<p.n;k++){const T=plateTimes(p,d,k),evalT=addMin(T.runStart,gp.offset);
+      const prof=profileFor(dropsFor(p,T,evalT),gp);
+      series.push({color:`hsl(${Math.round(210+k*(160/Math.max(1,p.n)))},72%,45%)`,data:prof});
+      ringVals.push(prof[Math.round(gp.size/4)]);}
+    body.innerHTML=`<div class="gradfigs"><div class="figbox"><h3>Centerline profiles — all ${p.n} plates</h3><canvas id="gProf"></canvas></div></div><div class="readout" id="gCmp"></div>`;
+    drawProfile(gel('gProf'),series,gp);
+    const mn=Math.min(...ringVals),mx=Math.max(...ringVals);
+    const leg=series.map((s,k)=>`<span class="swatch" style="background:${s.color}"></span>P${k+1}`).join('&nbsp;&nbsp;');
+    gel('gCmp').innerHTML=`<b>Peak (drop-side) concentration across plates:</b> ${mn.toFixed(2)}–${mx.toFixed(2)} mM · spread ${(mx-mn).toFixed(2)} mM.<br>`+
+      (p.dropMode==='timed'?'Timed mode → identical diffusion time per plate, so the curves overlap almost exactly.':'Bulk mode → later plates diffuse longer before their run, so the curves fan out.')+
+      `<div style="margin-top:8px;line-height:2">${leg}</div>`;
+  }else{
+    const k=Math.max(0,Math.min(p.n-1,(parseInt(gel('gradPlate').value)||1)-1));
+    const T=plateTimes(p,d,k),evalT=addMin(T.runStart,gp.offset),drops=dropsFor(p,T,evalT);
+    const F=computeField(drops,gp),prof=profileFor(drops,gp);
+    body.innerHTML=`<div class="gradfigs">
+      <div class="figbox"><h3>Concentration field — Plate ${k+1}</h3><canvas id="gHeat"></canvas></div>
+      <div class="figbox"><h3>Centerline profile — Plate ${k+1}</h3><canvas id="gProf"></canvas></div></div>
+      <div class="readout" id="gRead"></div>`;
+    drawHeat(gel('gHeat'),F,gp);
+    drawProfile(gel('gProf'),[{color:'#2f5496',data:prof}],gp);
+    const nr=prof[Math.round(gp.size/4)],ctr=prof[Math.round(gp.size/2)],fr=prof[Math.round(gp.size*3/4)];
+    let peak=0;for(const r of F)for(const v of r)if(v>peak)peak=v;
+    gel('gRead').innerHTML=`Evaluated at <b>${fmt(evalT)}</b> (run start${gp.offset?` + ${gp.offset} min`:''}). `+
+      `Diffusion times — D1 ${(drops[0].t/3600).toFixed(1)} h · D2 ${(drops[1].t/3600).toFixed(1)} h · D3 ${(drops[2].t/60).toFixed(0)} min.<br>`+
+      `Peak ${peak.toFixed(1)} mM · drop-side ring ${nr.toFixed(2)} · centre ${ctr.toFixed(2)} · far ring ${fr.toFixed(2)} mM · <b>gradient across worm ring ${(nr-fr).toFixed(2)} mM</b>.`;
+  }
+}
+
 /* ---------- wire ---------- */
+document.getElementById('gradModeSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');
+  state.gradMode=e.target.dataset.gmode;renderGrad();});
+document.getElementById('gradPlate').addEventListener('change',renderGrad);
+['gOffset','gStock','gBase','gSize','gVol','gRange'].forEach(id=>document.getElementById(id).addEventListener('input',renderGrad));
 document.getElementById('stagSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
   [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');state.src=e.target.dataset.src;
   document.getElementById('customBox').classList.toggle('hidden',state.src!=='custom');render();});
 document.getElementById('viewSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
   [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');state.view=e.target.dataset.view;render();});
 document.getElementById('customStag').addEventListener('input',render);
+function updateDropNote(){
+  document.getElementById('dropModeNote').innerHTML=state.dropMode==='bulk'
+    ? 'All plates get Drop 1 (then Drop 2) at one shared time. Simple, but plates run later sit in the gradient longer.'
+    : 'Each plate gets its own Drop 1 & 2, staggered by the pace — so every plate has the identical gradient-formation time before its run.';
+}
+document.getElementById('dropModeSeg').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove('on'));e.target.classList.add('on');
+  state.dropMode=e.target.dataset.mode;updateDropNote();recompute();});
+['drop1Lead','drop2Lead','drop1Dur','drop2Dur'].forEach(id=>document.getElementById(id).addEventListener('input',recompute));
 (function(){const d=new Date();d.setHours(18,0,0,0);
   document.getElementById('startTime').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T18:00';
+  updateDropNote();
   recompute();
   setLiveNow();
   document.getElementById('livePace').value=state.comf;})();
